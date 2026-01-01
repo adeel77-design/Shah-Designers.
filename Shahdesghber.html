@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Shah Designers | Studio</title>
+    
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#0f0c29">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- FIREBASE SDK (STANDARD IMPORTS) -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-app.js";
+        import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-auth.js";
+        import { getDatabase, ref, set, push, onValue, update } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-database.js";
+
+        // --- PASTE YOUR FIREBASE CONFIG HERE ---
+        const firebaseConfig = {
+            apiKey: "REPLACE_WITH_YOUR_API_KEY",
+            authDomain: "REPLACE_WITH_YOUR_PROJECT_ID.firebaseapp.com",
+            databaseURL: "https://shah-designers-default-rtdb.firebaseio.com", 
+            projectId: "REPLACE_WITH_YOUR_PROJECT_ID",
+            storageBucket: "REPLACE_WITH_YOUR_PROJECT_ID.appspot.com",
+            messagingSenderId: "REPLACE_WITH_YOUR_SENDER_ID",
+            appId: "REPLACE_WITH_YOUR_APP_ID"
+        };
+        // -----------------------------------------
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getDatabase(app);
+
+        // --- EXPORT FOR HTML ACCESS ---
+        window.fbAuth = { signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut };
+        window.fbDb = { ref, set, push, onValue, update, db };
+        window.fbAuthState = onAuthStateChanged;
+
+        // --- ERROR DETECTOR ---
+        window.onerror = function(message, source, lineno, colno, error) {
+            alert("Error in HTML File: " + message);
+        };
+    </script>
+
+    <style>
+        /* --- ULTIMATE UI STYLES (GLASSMORPHISM) --- */
+        :root {
+            --bg-dark: #0f0c29;
+            --bg-glass: rgba(255, 255, 255, 0.05);
+            --primary: #8b5cf6; /* Violet */
+            --secondary: #ec4899; /* Pink */
+            --accent: #06b6d4;
+            --gold: #f59e0b;
+            --text-main: #ffffff;
+            --text-muted: #a1a1aa;
+            --border: rgba(255,255,255,0.1);
+            --shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; -webkit-tap-highlight-color: transparent; }
+        
+        body { 
+            background-color: var(--bg-dark);
+            background-image: 
+                radial-gradient(circle at 0% 0%, rgba(139, 92, 246, 0.25) 0%, transparent 50%),
+                radial-gradient(circle at 100% 100%, rgba(236, 72, 153, 0.25) 0%, transparent 50%);
+            color: var(--text-main); height: 100vh; overflow: hidden;
+        }
+
+        /* Glassmorphism Card Style */
+        .glass-panel {
+            background: var(--bg-glass);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow);
+        }
+
+        /* Auth */
+        #auth-screen { 
+            position: fixed; inset: 0; 
+            background: radial-gradient(circle at center, #2e1065, #000000);
+            display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 1000; padding: 20px; 
+        }
+        .auth-card { 
+            width: 100%; max-width: 400px; padding: 40px; border-radius: 30px;
+            text-align: center; color: white;
+            background: rgba(0,0,0,0.4);
+            border: 1px solid var(--border);
+        }
+        .app-logo { font-size: 2.5rem; font-weight: 900; background: linear-gradient(to right, var(--primary), var(--secondary)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 10px; }
+        
+        .auth-input { 
+            width: 100%; padding: 16px; margin-bottom: 15px; 
+            background: rgba(255,255,255,0.05); border: 1px solid var(--border); 
+            border-radius: 14px; color: white; outline: none; font-size: 1rem; transition: 0.3s;
+        }
+        .auth-input:focus { border-color: var(--primary); background: rgba(255,255,255,0.1); }
+        
+        .auth-btn { 
+            width: 100%; padding: 16px; background: linear-gradient(135deg, var(--primary), var(--secondary)); 
+            color: white; border: none; border-radius: 14px; font-weight: 700; font-size: 1rem; 
+            cursor: pointer; margin-top: 10px; box-shadow: 0 4px 15px rgba(139, 92, 246, 0.4);
+        }
+        .auth-btn:hover { transform: translateY(-2px); }
+
+        /* App Layout */
+        #main-app { display: none; height: 100%; flex-direction: column; }
+        header { 
+            height: 80px; 
+            display: flex; align-items: center; justify-content: space-between; 
+            padding: 0 25px; z-index: 50; position: relative;
+            background: rgba(15, 12, 41, 0.6);
+            backdrop-filter: blur(20px);
+            border-bottom: 1px solid var(--border);
+        }
+        
+        /* Chat */
+        .chat-layout { display: flex; height: calc(100vh - 160px); }
+        .chat-sidebar { width: 320px; background: rgba(0,0,0,0.3); border-right: 1px solid var(--border); display: flex; flex-direction: column; }
+        .chat-window { flex: 1; display: flex; flex-direction: column; position: relative; background: rgba(0,0,0,0.2); }
+        
+        .contact-item { padding: 18px; display: flex; align-items: center; gap: 15px; cursor: pointer; border-bottom: 1px solid rgba(255,255,255,0.03); transition: 0.2s; }
+        .contact-item:hover { background: rgba(255,255,255,0.05); }
+        .contact-item.active { background: rgba(139, 92, 246, 0.15); border-left: 3px solid var(--primary); }
+        
+        .avatar { width: 45px; height: 45px; border-radius: 50%; background: #4f46e5; display: flex; align-items: center; justify-content: center; color: white; font-weight: bold; font-size: 1rem; }
+        .group-avatar { background: var(--primary); font-size: 1.3rem; }
+        
+        .chat-header { height: 70px; border-bottom: 1px solid var(--border); display: flex; align-items: center; padding: 0 20px; gap: 15px; }
+        
+        .messages-container { flex: 1; padding: 25px; overflow-y: auto; display: flex; flex-direction: column; gap: 15px; }
+        
+        .message { max-width: 80%; padding: 16px 22px; border-radius: 20px; font-size: 0.95rem; line-height: 1.5; position: relative; animation: popIn 0.3s ease; }
+        @keyframes popIn { from { opacity: 0; transform: scale(0.8) translateY(10px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+
+        .message.mine { background: linear-gradient(135deg, var(--primary), #6366f1); color: white; align-self: flex-end; border-bottom-right-radius: 4px; }
+        .message.others { background: rgba(255,255,255,0.1); color: var(--text-main); align-self: flex-start; border-bottom-left-radius: 4px; }
+        .message-sender { font-size: 0.75rem; margin-bottom: 4px; color: var(--accent); font-weight: 600; }
+        .message.mine .message-sender { display: none; }
+
+        .chat-input-area { padding: 20px; background: rgba(0,0,0,0.4); border-top: 1px solid var(--border); display: flex; gap: 12px; align-items: center; }
+        .chat-input { flex: 1; padding: 16px 20px; border-radius: 30px; border: 1px solid var(--border); background: rgba(255,255,255,0.08); color: white; outline: none; transition: 0.3s; }
+        .chat-input:focus { border-color: var(--accent); background: rgba(255,255,255,0.1); }
+        .send-btn { width: 50px; height: 50px; border-radius: 50%; background: var(--primary); color: white; border: none; cursor: pointer; transition: 0.2s; }
+        .send-btn:hover { transform: scale(1.1); }
+
+        /* Portfolio */
+        .gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; }
+        .gallery-item { border-radius: 16px; overflow: hidden; border: 1px solid var(--border); aspect-ratio: 1/1; position: relative; }
+        .gallery-item img { width: 100%; height: 100%; object-fit: cover; transition: 0.5s; }
+        .gallery-item:hover img { transform: scale(1.05); }
+        .fab-upload { position: absolute; bottom: 30px; right: 30px; width: 65px; height: 65px; border-radius: 35px; background: var(--secondary); color: white; border: none; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 10px 30px rgba(236, 72, 153, 0.4); z-index: 50; font-size: 1.5rem; transition: 0.3s; }
+        .fab-upload:hover { transform: translateY(-5px); }
+
+        /* Admin */
+        .req-card { background: rgba(245, 158, 11, 0.1); border: 1px solid var(--gold); padding: 20px; border-radius: 16px; margin-bottom: 15px; }
+        
+        /* Responsive */
+        @media (max-width: 768px) {
+            .chat-sidebar { width: 100%; position: absolute; height: 100%; z-index: 10; transition: transform 0.3s; }
+            .chat-window { width: 100%; }
+            .chat-layout.view-list .chat-window { display: none; }
+            .chat-layout.view-chat .chat-sidebar { transform: translateX(-100%); }
+            .back-btn { display: block !important; color: white; font-size: 1.3rem; cursor: pointer; margin-right: 10px; }
+        }
+        .back-btn { display: none; }
+    </style>
+</head>
+<body>
+
+    <!-- AUTH SCREEN -->
+    <section id="auth-screen">
+        <div class="glass-panel auth-card">
+            <div class="app-logo"><i class="fa-solid fa-layer-group"></i> SHAH DESIGNERS</div>
+            <div style="color:var(--text-muted); margin-bottom:30px; letter-spacing: 2px;">INTERCONNECTED STUDIO</div>
+            
+            <div id="login-form">
+                <input type="email" id="loginEmail" class="auth-input" placeholder="Email Address">
+                <input type="password" id="loginPass" class="auth-input" placeholder="Password">
+                <button class="auth-btn" onclick="handleLogin()">Log In</button>
+                <p id="loginError" style="color:#ff4757; font-size:0.85rem; margin-top:15px; display:none;"></p>
+                <div style="margin-top:25px; font-size:0.9rem; color:var(--text-muted); cursor:pointer;" onclick="toggleAuthMode()">New Designer? <span style="color:var(--accent); font-weight:700;">Request Access</span></div>
+            </div>
+
+            <div id="signup-form" style="display:none;">
+                <input type="text" id="signName" class="auth-input" placeholder="Full Name">
+                <input type="email" id="signEmail" class="auth-input" placeholder="Email Address">
+                <input type="password" id="signPass" class="auth-input" placeholder="Password">
+                <select id="signRole" class="auth-input" style="background: rgba(0,0,0,0.5); color:white;">
+                    <option value="sibling">I am a Sibling</option>
+                    <option value="friend">I am a Friend</option>
+                </select>
+                <button class="auth-btn" style="background:var(--gold);" onclick="handleSignUp()">Request Join</button>
+                <p id="signError" style="color:#ff4757; font-size:0.85rem; margin-top:15px; display:none;"></p>
+                <div style="margin-top:25px; font-size:0.9rem; color:var(--text-muted); cursor:pointer;" onclick="toggleAuthMode()">Already Approved? <span style="color:var(--accent); font-weight:700;">Log In</span></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- MAIN APP -->
+    <div id="main-app">
+        <header>
+            <div style="display:flex; align-items:center; gap:15px;">
+                <div class="app-logo" style="font-size:1.5rem; margin:0; background: -webkit-linear-gradient(right, var(--primary), var(--secondary)); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">SD</div>
+                <div>
+                    <h4 id="userNameDisplay" style="font-size:1.1rem; font-weight:700;">User</h4>
+                    <div style="font-size:0.75rem; color:var(--accent); font-weight:600;" id="userStatusDisplay">Designer</div>
+                </div>
+            </div>
+            <div style="position:relative;">
+                <button style="background:none; border:none; color:white; font-size:1.5rem; cursor:pointer; padding:10px;" onclick="toggleMenu()">
+                    <i class="fa-solid fa-ellipsis-vertical"></i>
+                </button>
+                <div class="glass-panel" id="dropdownMenu" style="position:absolute; top:70px; right:0px; width:220px; overflow:hidden; display:none; flex-direction:column;">
+                    <div class="contact-item" onclick="showProfile()" style="padding:15px 20px;"><i class="fa-solid fa-user" style="width:20px; color:var(--primary)"></i> Profile</div>
+                    <div class="contact-item" onclick="logout()" style="padding:15px 20px;"><i class="fa-solid fa-power-off" style="width:20px; color:#ff4757"></i> Log Out</div>
+                </div>
+            </div>
+        </header>
+
+        <!-- 1. CHAT PAGE -->
+        <div id="page-chat" class="page active">
+            <div class="chat-layout view-list" id="chatLayout">
+                <aside class="chat-sidebar">
+                    <div style="padding:20px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;">
+                        <h3 style="font-weight:700;">Messages</h3>
+                    </div>
+                    <ul class="contact-list" id="contactList" style="list-style:none;"></ul>
+                </aside>
+
+                <div class="chat-window">
+                    <div class="chat-header">
+                        <i class="fa-solid fa-arrow-left back-btn" onclick="closeChat()"></i>
+                        <img src="" class="avatar" id="currentChatAvatar" style="width:40px; height:40px; font-size:0.9rem;">
+                        <div>
+                            <h4 id="currentChatName" style="font-size:1.1rem; margin:0;">Select Chat</h4>
+                            <small id="currentChatStatus" style="color:var(--text-muted);">Online</small>
+                        </div>
+                    </div>
+                    <div class="messages-container" id="messagesContainer">
+                        <div style="text-align:center; margin-top:50px; color:var(--text-muted);">Select a contact to start</div>
+                    </div>
+                    <div class="chat-input-area">
+                        <input type="text" class="chat-input" id="chatInput" placeholder="Type a message..." onkeypress="handleEnter(event)">
+                        <button class="send-btn" onclick="sendMessage()"><i class="fa-solid fa-paper-plane"></i></button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. PORTFOLIO -->
+        <div id="page-portfolio" class="page">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:30px; padding:20px;">
+                <h2 style="font-weight:800; font-size:1.8rem;">Portfolio</h2>
+            </div>
+            <div class="gallery-grid" id="galleryGrid" style="padding:0 20px;">
+                <!-- Loaded from Cloud -->
+            </div>
+            <input type="file" id="fileInput" accept="image/*" style="display:none" onchange="handleFileUpload(this)">
+            <button class="fab-upload" onclick="document.getElementById('fileInput').click()"><i class="fa-solid fa-plus"></i></button>
+        </div>
+
+        <!-- 3. ADMIN PANEL -->
+        <div id="page-admin" class="page">
+            <div style="padding:20px; margin-bottom:30px; text-align:center;">
+                <h2 style="background: -webkit-linear-gradient(right, var(--gold), #ff9f43); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Admin Command</h2>
+                <p style="color:var(--text-muted);">Master Adeel Workspace</p>
+            </div>
+            
+            <div id="admin-section" style="display:none; padding:20px;">
+                <h3 style="margin-bottom:20px; color:var(--gold); border-bottom:1px solid var(--border); padding-bottom:10px;">Pending Approvals</h3>
+                <div id="requestsList"></div>
+                <h3 style="margin-top:30px; margin-bottom:20px; color:var(--text-muted);">Active Members</h3>
+                <div id="membersList"></div>
+            </div>
+            
+            <div id="no-admin-msg" style="text-align:center; color:var(--text-muted); margin-top:50px;">
+                <i class="fa-solid fa-lock" style="font-size:2rem; margin-bottom:10px;"></i>
+                <p>Restricted Area</p>
+            </div>
+        </div>
+
+        <!-- BOTTOM NAV -->
+        <nav style="position:fixed; bottom:0; width:100%; height:80px; background:rgba(15, 12, 41, 0.8); backdrop-filter:blur(20px); border-top:1px solid var(--border); display:flex; justify-content:space-around; align-items:center; padding-bottom:10px; z-index:50;">
+            <div class="nav-item active" onclick="switchTab('chat')" style="cursor:pointer; color:var(--primary); display:flex; flex-direction:column; align-items:center;"><i class="fa-solid fa-comments" style="font-size:1.4rem; margin-bottom:5px;"></i><span style="font-size:0.75rem;">Chat</span></div>
+            <div class="nav-item" onclick="switchTab('portfolio')" style="cursor:pointer; color:var(--text-muted); display:flex; flex-direction:column; align-items:center;"><i class="fa-solid fa-images" style="font-size:1.4rem; margin-bottom:5px;"></i><span style="font-size:0.75rem;">Portfolio</span></div>
+            <div class="nav-item" onclick="switchTab('admin')" id="nav-admin-btn" style="display:none; cursor:pointer; color:var(--text-muted); display:flex; flex-direction:column; align-items:center;"><i class="fa-solid fa-user-shield" style="font-size:1.4rem; margin-bottom:5px;"></i><span style="font-size:0.75rem;">Admin</span></div>
+        </nav>
+    </div>
+
+    <script type="module">
+        // --- CONFIGURATION & AI KEY ---
+        const ADMIN_EMAIL = "adeelshahmdn@gmail.com";
+        let currentUser = null;
+        let activeChatId = null;
+        let usersListener = null;
+        let msgsListener = null;
+
+        // --- AUTH LOGIC ---
+        function toggleAuthMode() {
+            const login = document.getElementById('login-form');
+            const signup = document.getElementById('signup-form');
+            login.style.display = login.style.display === 'none' ? 'block' : 'none';
+            signup.style.display = signup.style.display === 'none' ? 'block' : 'none';
+        }
+
+        async function handleSignUp() {
+            const email = document.getElementById('signEmail').value.toLowerCase().trim();
+            const pass = document.getElementById('signPass').value;
+            const name = document.getElementById('signName').value;
+            const role = document.getElementById('signRole').value;
+
+            if(!name || !email || !pass) return alert("Fill all fields");
+            
+            try {
+                const userCredential = await window.fbAuth.createUserWithEmailAndPassword(window.fbAuth, email, pass);
+                const uid = userCredential.user.uid;
+                // Save to Realtime DB
+                await window.fbDb.set(window.fbDb.ref(window.fbDb.db, 'users/' + uid), {
+                    uid: uid,
+                    name: name,
+                    email: email,
+                    role: role,
+                    status: 'pending'
+                });
+                alert("Request sent! Wait for approval.");
+                window.fbAuth.signOut(window.fbAuth);
+                toggleAuthMode();
+            } catch (error) {
+                document.getElementById('signError').innerText = error.message;
+                document.getElementById('signError').style.display = 'block';
+            }
+        }
+
+        async function handleLogin() {
+            const email = document.getElementById('loginEmail').value.toLowerCase().trim();
+            const pass = document.getElementById('loginPass').value;
+            const errorBox = document.getElementById('loginError');
+
+            try {
+                await window.fbAuth.signInWithEmailAndPassword(window.fbAuth, email, pass);
+            } catch (error) {
+                errorBox.innerText = "Invalid Email or Password.";
+                errorBox.style.display = 'block';
+            }
+        }
+
+        function logout() {
+            window.fbAuth.signOut(window.fbAuth);
+        }
+
+        window.fbAuth.fbAuthState(window.fbAuth, (user) => {
+            if (user) {
+                // Listen to this user's data
+                window.fbDb.onValue(window.fbDb.ref(window.fbDb.db, 'users/' + user.uid), (snapshot) => {
+                    const userData = snapshot.val();
+                    if(!userData) return;
+                    currentUser = userData;
+                    enterApp();
+                });
+            } else {
+                currentUser = null;
+                document.getElementById('auth-screen').style.display = 'flex';
+                document.getElementById('main-app').style.display = 'none';
+            }
+        });
+
+        function enterApp() {
+            document.getElementById('auth-screen').style.display = 'none';
+            document.getElementById('main-app').style.display = 'flex';
+            document.getElementById('userNameDisplay').innerText = currentUser.name;
+            
+            if(currentUser.email === ADMIN_EMAIL) {
+                document.getElementById('nav-admin-btn').style.display = 'flex';
+                document.getElementById('admin-section').style.display = 'block';
+                document.getElementById('no-admin-msg').style.display = 'none';
+                document.getElementById('userStatusDisplay').innerText = "Administrator";
+                loadAdminData();
+            } else {
+                document.getElementById('nav-admin-btn').style.display = 'none';
+                document.getElementById('admin-section').style.display = 'none';
+                document.getElementById('no-admin-msg').style.display = 'block';
+                document.getElementById('userStatusDisplay').innerText = currentUser.role;
+            }
+            loadContacts();
+            if(activeChatId) loadMessages();
+            loadPortfolio();
+        }
+
+        // --- CHAT (Realtime) ---
+        function loadContacts() {
+            const list = document.getElementById('contactList');
+            list.innerHTML = '';
+            
+            // Group
+            const liGroup = document.createElement('li');
+            liGroup.className = 'contact-item';
+            liGroup.onclick = () => openChat('group', 'Shah Group', 'group-avatar');
+            liGroup.innerHTML = `<div class="avatar group-avatar"><i class="fa-solid fa-users"></i></div><div><h4>Shah Group</h4><small>All Members</small></div>`;
+            list.appendChild(liGroup);
+
+            // Listen to all users
+            usersListener = window.fbDb.onValue(window.fbDb.ref(window.fbDb.db, 'users'), (snapshot) => {
+                const data = snapshot.val();
+                if(!data) return;
+                
+                // Remove non-group items
+                Array.from(list.children).slice(1).forEach(c => c.remove());
+
+                const approved = Object.values(data).filter(u => u.status === 'approved' && u.uid !== currentUser.uid);
+                approved.forEach(u => {
+                    const li = document.createElement('li');
+                    li.className = 'contact-item';
+                    li.onclick = () => openChat(u.uid, u.name, 'user-avatar');
+                    li.innerHTML = `<div class="avatar user-avatar">${u.name.charAt(0)}</div><div><h4>${u.name}</h4><small style="text-transform:capitalize;">${u.role}</small></div>`;
+                    list.appendChild(li);
+                });
+            });
+        }
+
+        function openChat(id, name, type) {
+            activeChatId = id;
+            document.getElementById('currentChatName').innerText = name;
+            document.getElementById('currentChatAvatar').innerText = type === 'group-avatar' ? '' : name.charAt(0);
+            document.getElementById('currentChatAvatar').className = `avatar ${type}`;
+            
+            if(window.innerWidth <= 768) {
+                document.getElementById('chatLayout').classList.remove('view-list');
+                document.getElementById('chatLayout').classList.add('view-chat');
+            }
+            loadMessages();
+        }
+
+        function closeChat() {
+            document.getElementById('chatLayout').classList.remove('view-chat');
+            document.getElementById('chatLayout').classList.add('view-list');
+            activeChatId = null;
+        }
+
+        async function sendMessage() {
+            if(!activeChatId) return;
+            const input = document.getElementById('chatInput');
+            const text = input.value.trim();
+            if(!text) return;
+
+            const msgData = {
+                sender: currentUser.uid,
+                senderName: currentUser.name,
+                recipient: activeChatId,
+                text: text,
+                timestamp: Date.now()
+            };
+            
+            await window.fbDb.push(window.fbDb.ref(window.fbDb.db, 'chats'), msgData);
+            input.value = '';
+        }
+
+        function loadMessages() {
+            if(msgsListener) msgsListener(); // Stop old listener
+            const container = document.getElementById('messagesContainer');
+            container.innerHTML = 'Loading...';
+
+            // Listen to 'chats' node
+            msgsListener = window.fbDb.onValue(window.fbDb.ref(window.fbDb.db, 'chats'), (snapshot) => {
+                container.innerHTML = '';
+                const allMsgs = snapshot.val() ? Object.values(snapshot.val()) : [];
+                // Sort by time
+                allMsgs.sort((a,b) => a.timestamp - b.timestamp);
+
+                // Filter
+                const relevant = allMsgs.filter(m => {
+                    if(activeChatId === 'group') return m.recipient === 'group';
+                    return (m.sender === currentUser.uid && m.recipient === activeChatId) || (m.sender === activeChatId && m.recipient === currentUser.uid);
+                });
+
+                relevant.forEach(m => {
+                    const div = document.createElement('div');
+                    div.className = `message ${m.sender === currentUser.uid ? 'mine' : 'others'}`;
+                    let nameHtml = '';
+                    if(activeChatId === 'group' || m.sender !== currentUser.uid) {
+                        nameHtml = `<span class="message-sender">${m.senderName}</span>`;
+                    }
+                    div.innerHTML = `${nameHtml} ${m.text}`;
+                    container.appendChild(div);
+                });
+                container.scrollTop = container.scrollHeight;
+            });
+        }
+
+        function handleEnter(e) { if(e.key === 'Enter') sendMessage(); }
+
+        // --- ADMIN ---
+        function loadAdminData() {
+            window.fbDb.onValue(window.fbDb.ref(window.fbDb.db, 'users'), (snapshot) => {
+                const data = snapshot.val();
+                const reqList = document.getElementById('requestsList');
+                const memList = document.getElementById('membersList');
+                reqList.innerHTML = ''; memList.innerHTML = '';
+                if(!data) return;
+
+                Object.values(data).forEach(u => {
+                    if(u.status === 'pending') {
+                        const div = document.createElement('div');
+                        div.className = 'req-card';
+                        div.innerHTML = `
+                            <h4 style="color:white;">${u.name} (${u.role})</h4>
+                            <p style="color:var(--text-muted); font-size:0.8rem;">${u.email}</p>
+                            <button class="auth-btn" onclick="approveUser('${u.uid}')" style="margin-top:10px; font-size:0.8rem;">Approve</button>
+                        `;
+                        reqList.appendChild(div);
+                    } else if(u.status === 'approved') {
+                        const div = document.createElement('div');
+                        div.style.cssText = "padding:10px; background:rgba(255,255,255,0.05); margin-bottom:5px; border-radius:10px;";
+                        div.innerHTML = `${u.name} (${u.role})`;
+                        memList.appendChild(div);
+                    }
+                });
+            });
+        }
+
+        window.approveUser = async (uid) => {
+            await window.fbDb.update(window.fbDb.ref(window.fbDb.db, 'users/' + uid), { status: 'approved' });
+            alert("User Approved!");
+        };
+
+        // --- PORTFOLIO ---
+        async function handleFileUpload(input) {
+            const file = input.files[0];
+            if(file) {
+                const reader = new FileReader();
+                reader.onload = async function(e) {
+                    const imgBase64 = e.target.result;
+                    await window.fbDb.push(window.fbDb.ref(window.fbDb.db, 'portfolio'), {
+                        url: imgBase64,
+                        uploader: currentUser.name,
+                        timestamp: Date.now()
+                    });
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function loadPortfolio() {
+            const grid = document.getElementById('galleryGrid');
+            window.fbDb.onValue(window.fbDb.ref(window.fbDb.db, 'portfolio'), (snapshot) => {
+                grid.innerHTML = '';
+                const data = snapshot.val();
+                if(!data) return;
+                Object.values(data).reverse().forEach(item => {
+                    const div = document.createElement('div');
+                    div.className = 'gallery-item';
+                    div.innerHTML = `<img src="${item.url}">`;
+                    grid.appendChild(div);
+                });
+            });
+        }
+
+        // --- UI ---
+        function toggleMenu() { 
+            const d = document.getElementById('dropdownMenu'); 
+            d.style.display = d.style.display === 'none' ? 'flex' : 'none'; 
+        }
+        function showProfile() { 
+            toggleMenu();
+            alert("Profile: " + currentUser.name + "\nRole: " + currentUser.role);
+        }
+        function switchTab(tab) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            document.getElementById('page-'+tab).classList.add('active');
+            
+            const items = document.querySelectorAll('.nav-item');
+            if(tab === 'chat') items[0].classList.add('active');
+            if(tab === 'portfolio') items[1].classList.add('active');
+            if(tab === 'admin') items[2].classList.add('active');
+        }
+        window.onclick = function(e) { 
+            if(!e.target.closest('header')) { // simplified check
+                const d = document.getElementById('dropdownMenu');
+                if(d) d.style.display = 'none';
+            } 
+        }
+    </script>
+</body>
+</html>
